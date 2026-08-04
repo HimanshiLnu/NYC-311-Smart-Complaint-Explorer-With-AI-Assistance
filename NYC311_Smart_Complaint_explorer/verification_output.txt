@@ -1,0 +1,39 @@
+Target bridge: http://127.0.0.1:8000
+Reference values: 3,098,017 total complaints; hotspot = 'Northeast Bronx' (2025-only).
+
+
+=== 1. GET /api/dashboard/kpi_summary?dataset=2025  (tool: get_dashboard_data) ===
+  HTTP 200: [{"total_complaints": 3098017, "pct_resolved_within_48h": "75.69", "median_resolution_hours": "4.39", "hotspot_area": "Northeast Bronx"}]
+  [PASS] HTTP 200
+  [PASS] total_complaints == 3,098,017
+  [PASS] hotspot_area == 'Northeast Bronx'
+
+=== 2. GET /api/dashboard/borough_volume?dataset=2025  (tool: get_dashboard_data) ===
+  HTTP 200: [{"borough": "BROOKLYN", "total_complaints": 925079}, {"borough": "QUEENS", "total_complaints": 764728}, {"borough": "BRONX", "total_complaints": 740253}, {"borough": "MANHATTAN", "total_complaints": 553968}, {"borough": "STATEN ISLAND", "total_complaints": 113989}]
+  [PASS] HTTP 200
+  [PASS] returns 5 rows (one per borough)
+
+=== 3. GET /api/top-complaints?n=5  (tool: get_top_complaint_types) ===
+  HTTP 200: [{"complaint_type": "Illegal Parking", "total_complaints": 921203}, {"complaint_type": "Noise - Residential", "total_complaints": 672646}, {"complaint_type": "HEAT/HOT WATER", "total_complaints": 510179}, {"complaint_type": "Blocked Driveway", "total_complaints": 283934}, {"complaint_type": "Noise -
+  [PASS] HTTP 200
+  [PASS] returns exactly 5 rows
+
+=== 4. GET /api/stats?borough=BROOKLYN&dataset=2025  (tool: get_complaint_stats) ===
+  HTTP 200: {"filters": {"borough": "BROOKLYN", "major_area": null, "complaint_type": null, "dataset": "2025"}, "count": 925079}
+  [PASS] HTTP 200
+  [PASS] response has a numeric 'count'
+  [PASS] count is a strict subset of total complaints
+
+=== 5. GET /api/search?query=loud+parties  (tool: search_complaints_by_meaning, SentenceTransformer + pgvector) ===
+  HTTP 200: {"matched_complaint_types": ["Loud Music/Party", "Loud Talking", "Loud Television"], "counts_by_borough": [{"borough": "BRONX", "count": 299012}, {"borough": "BROOKLYN", "count": 185531}, {"borough": "MANHATTAN", "count": 172103}, {"borough": "QUEENS", "count": 151801}, {"borough": "STATEN ISLAND", 
+  [PASS] HTTP 200
+  [PASS] matched_complaint_types is a non-empty list
+  [PASS] counts_by_borough is a non-empty list
+
+=== 6. GET /api/dashboard/not_a_real_view  (error-handling path) ===
+  HTTP 200: [{"error": "'not_a_real_view' is not a recognized dashboard view.", "allowed_views": ["area_agency_heatmap", "area_locations", "borough_volume", "bottleneck_analysis", "complaint_vs_temperature", "complaint_vs_temperature_by_type", "day_night_distribution", "kpi_summary", "monthly_seasonal_trends", 
+  [PASS] invalid view name is rejected, not silently returning data
+
+==================================================
+RESULT: 14 passed, 0 failed
+==================================================

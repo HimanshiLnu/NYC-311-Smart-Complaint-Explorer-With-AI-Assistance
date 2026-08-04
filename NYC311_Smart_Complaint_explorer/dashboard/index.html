@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC 311 Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" aria-label="Dashboard controls">
+  <div class="sidebar-brand">
+    <span class="sidebar-brand-mark">311</span>
+    <div class="sidebar-brand-text">
+      <div class="sidebar-brand-title">NYC 311</div>
+      <div class="sidebar-brand-subtitle">Service Requests</div>
+    </div>
+  </div>
+
+  <div class="sidebar-section sidebar-panel">
+    <div class="sidebar-section-label">Dataset</div>
+    <div class="sidebar-toggle-row dataset-toggle-group" id="dataset-toggle" role="group" aria-label="Dataset">
+      <button class="toggle-btn" type="button" data-dataset="2025">2025</button>
+      <button class="toggle-btn" type="button" data-dataset="all">Till Now</button>
+    </div>
+  </div>
+
+  <div class="sidebar-section" aria-label="Dashboard filters">
+    <div class="sidebar-section-label">Filters</div>
+    <div class="global-filter-bar sidebar-filter-bar" id="global-filter-bar">
+      <div class="global-filter-group sidebar-panel sidebar-filter-block">
+        <label class="global-filter-label" id="gf-borough-label">
+          <svg class="sidebar-filter-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 14.5S3 9.8 3 6.3a5 5 0 0 1 10 0C13 9.8 8 14.5 8 14.5z"/><circle cx="8" cy="6.3" r="1.7"/></svg>
+          Borough
+        </label>
+        <div class="ms-dropdown" id="gf-borough">
+          <button type="button" class="ms-toggle" id="gf-borough-toggle" aria-haspopup="true" aria-expanded="false" aria-labelledby="gf-borough-label gf-borough-summary">
+            <span class="ms-toggle-text" id="gf-borough-summary">All boroughs</span>
+            <svg class="ms-toggle-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 6 8 10 12 6"/></svg>
+          </button>
+          <div class="ms-panel" id="gf-borough-panel" hidden>
+            <div class="ms-actions">
+              <button type="button" class="ms-action-btn" id="gf-borough-selectall">Select all</button>
+              <button type="button" class="ms-action-btn" id="gf-borough-clear">Clear</button>
+            </div>
+            <div class="ms-list" id="gf-borough-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="global-filter-group sidebar-panel sidebar-filter-block">
+        <label class="global-filter-label" for="gf-topn">
+          <svg class="sidebar-filter-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4" x2="13" y2="4"/><line x1="3" y1="8" x2="13" y2="8"/><line x1="3" y1="12" x2="9" y2="12"/></svg>
+          Top N complaints
+        </label>
+        <select id="gf-topn">
+          <option value="3">3</option>
+          <option value="5">5</option>
+          <option value="10" selected>10</option>
+          <option value="20">20</option>
+        </select>
+      </div>
+
+      <div class="global-filter-group sidebar-panel sidebar-filter-block">
+        <label class="global-filter-label" id="gf-complaint-type-label">
+          <svg class="sidebar-filter-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.3V3.5a1 1 0 0 1 1-1h4.8l5.2 5.2a1 1 0 0 1 0 1.4l-4.8 4.8a1 1 0 0 1-1.4 0L2.5 8.9a1 1 0 0 1 0-.6z"/><circle cx="5.3" cy="5.3" r=".9" fill="currentColor" stroke="none"/></svg>
+          Complaint type
+        </label>
+        <div class="ms-dropdown" id="gf-complaint-type">
+          <button type="button" class="ms-toggle" id="gf-complaint-type-toggle" aria-haspopup="true" aria-expanded="false" aria-labelledby="gf-complaint-type-label gf-complaint-type-summary">
+            <span class="ms-toggle-text" id="gf-complaint-type-summary">All types</span>
+            <svg class="ms-toggle-caret" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 6 8 10 12 6"/></svg>
+          </button>
+          <div class="ms-panel" id="gf-complaint-type-panel" hidden>
+            <input type="text" class="ms-search" id="gf-complaint-type-search" placeholder="Search types..." autocomplete="off">
+            <div class="ms-actions">
+              <button type="button" class="ms-action-btn" id="gf-complaint-type-selectall">Select all</button>
+              <button type="button" class="ms-action-btn" id="gf-complaint-type-clear">Clear</button>
+            </div>
+            <div class="ms-list" id="gf-complaint-type-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="sidebar-section sidebar-panel sidebar-nav" aria-label="Jump to section">
+    <div class="sidebar-section-label">Jump to</div>
+    <a href="#card-borough-volume">Borough Volume</a>
+    <a href="#card-seasonal-trends">Seasonal Trends</a>
+    <a href="#card-yearly-trends">Year-over-Year</a>
+    <a href="#card-temperature">Temperature</a>
+    <a href="#card-day-night">Day vs. Night</a>
+    <a href="#card-bottleneck">Bottleneck Analysis</a>
+    <a href="#card-heatmap">Complaint Map</a>
+    <a href="#card-area-agency-types">Area &amp; Agency</a>
+    <a href="#card-filters">Drill-down &amp; Hotspots</a>
+  </nav>
+
+  <button type="button" class="sidebar-about-btn" id="about-btn">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><line x1="8" y1="7.2" x2="8" y2="11.2"/><circle cx="8" cy="4.9" r=".15" fill="currentColor" stroke="currentColor" stroke-width="1"/></svg>
+    About this dashboard
+  </button>
+</aside>
+
+<div class="main-content">
+
+<header class="page-header">
+  <div class="page-header-text">
+    <h1>NYC 311 Service Requests</h1>
+    <p class="subtitle">Complaint volume, seasonality, and resolution performance across the five boroughs</p>
+  </div>
+</header>
+
+<section class="ask-bar-section" aria-label="Ask the data">
+  <form class="ask-bar" id="ask-form">
+    <span class="ask-emoji" aria-hidden="true">✨</span>
+    <input type="text" id="ask-input" placeholder="ASK anything about NYC 311 complaints, e.g. &quot;Which borough has the most noise complaints?&quot;" autocomplete="off">
+    <button type="submit" class="ask-bar-submit">Ask</button>
+  </form>
+
+  <div class="ask-result" id="ask-result" hidden>
+    <p class="ask-answer" id="ask-answer"></p>
+    <div class="chart-box ask-chart-box" id="ask-chart-wrap" hidden>
+      <canvas id="chart-ask"></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="secondary-cards-row">
+  <div class="card" id="card-filters">
+    <h2>Drill-down Filters</h2>
+    <div class="card-controls filter-controls">
+      <label for="filter-borough">Borough
+        <select id="filter-borough"><option value="">All</option></select>
+      </label>
+      <label for="filter-major-area">Major area
+        <select id="filter-major-area"><option value="">All</option></select>
+      </label>
+      <label for="filter-complaint-type">Complaint type
+        <select id="filter-complaint-type"><option value="">All</option></select>
+      </label>
+    </div>
+    <p class="filter-result" id="filter-result">Select filters to see a matching complaint count.</p>
+  </div>
+
+  <div class="card" id="card-hotspots">
+    <div class="hotspot-subhead">
+      <h3>Hotspot Region Analysis</h3>
+      <label class="hotspot-topn-label" for="hotspot-topn">Show
+        <select id="hotspot-topn">
+          <option value="3" selected>Top 3</option>
+          <option value="5">Top 5</option>
+          <option value="10">Top 10</option>
+        </select>
+      </label>
+    </div>
+    <ol class="hotspot-list hotspot-list-scroll" id="hotspot-list"></ol>
+  </div>
+</section>
+
+<section id="kpi-summary" class="kpi-row" aria-label="Key metrics"></section>
+
+<main class="dashboard-grid">
+
+  <section class="card" id="card-borough-volume">
+    <h2>Borough Complaint Volume</h2>
+    <div class="chart-box"><canvas id="chart-borough-volume"></canvas></div>
+  </section>
+
+  <section class="card" id="card-seasonal-trends">
+    <h2>Seasonal &amp; Monthly Trends</h2>
+    <div class="card-controls">
+      <button class="toggle-btn active" data-view="month">By Month</button>
+      <button class="toggle-btn" data-view="season">By Season</button>
+    </div>
+    <div class="chart-box"><canvas id="chart-seasonal-trends"></canvas></div>
+  </section>
+
+  <section class="card" id="card-yearly-trends">
+    <h2>Year-over-Year Monthly Trends</h2>
+    <p class="card-note">Every year in the data, month by month -- independent of the 2025 / Till Now toggle above, since comparing years needs both.</p>
+    <div class="chart-box"><canvas id="chart-yearly-trends"></canvas></div>
+  </section>
+
+  <section class="card" id="card-temperature">
+    <h2>Complaint Trends vs. Temperature</h2>
+    <p class="card-note">The top N complaint types by volume, stacked, left axis, vs. average temperature, right axis -- or the exact types checked in the sidebar's Complaint type filter, if any. Hover a bar to see each type's count.</p>
+    <div class="chart-box"><canvas id="chart-temperature"></canvas></div>
+  </section>
+
+  <section class="card" id="card-day-night">
+    <h2>Day vs. Night Distribution</h2>
+    <p class="card-note">Top 12 complaint types by volume</p>
+    <div class="chart-box chart-box-tall"><canvas id="chart-day-night"></canvas></div>
+  </section>
+
+  <section class="card" id="card-bottleneck">
+    <h2>Operational Bottleneck Analysis</h2>
+    <p class="card-note">Resolution time vs. complaint volume, sized &amp; colored by borough. Shows the top N areas by volume, set via the "Top N complaints" filter in the sidebar.</p>
+    <div class="chart-box"><canvas id="chart-bottleneck"></canvas></div>
+  </section>
+
+  <section class="card card-wide" id="card-heatmap">
+    <h2>NYC Complaint Map by Area</h2>
+    <p class="card-note">Circle size shows total complaint volume. Click a circle for its top responding agencies and a shortcut to the drill-down filters above.</p>
+    <div class="card-controls map-controls">
+      <div class="toggle-group" id="map-color-toggle">
+        <button class="toggle-btn active" type="button" data-mode="borough">Color: Borough</button>
+        <button class="toggle-btn" type="button" data-mode="resolution">Color: Resolution Speed</button>
+      </div>
+    </div>
+    <div class="borough-filter-group" id="map-borough-filter"></div>
+    <div id="area-map" class="map-box"></div>
+    <div class="map-legend" id="map-legend"></div>
+  </section>
+
+  <section class="card card-wide" id="card-area-agency-types">
+    <h2>Top Complaint Types by Area &amp; Agency</h2>
+    <p class="card-note">Click a heatmap cell to see the top complaint types for that region and agency.</p>
+    <div class="area-agency-grid">
+      <div class="table-scroll area-agency-table-wrap">
+        <table class="data-table heatmap-table" id="area-agency-table"></table>
+      </div>
+      <div class="area-agency-detail">
+        <p class="area-agency-detail-label" id="area-agency-detail-label">Select a cell to see its top complaint types.</p>
+        <div class="chart-box"><canvas id="chart-area-agency-types"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+</div>
+</div>
+
+<div class="modal-overlay" id="about-modal" hidden>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+    <div class="modal-header">
+      <h2 id="about-modal-title">About this dashboard</h2>
+      <button type="button" class="modal-close-btn" id="about-close-btn" aria-label="Close">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="3.5" y1="3.5" x2="12.5" y2="12.5"/><line x1="12.5" y1="3.5" x2="3.5" y2="12.5"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <section class="about-section">
+        <h3>What this is</h3>
+        <p>The NYC 311 Smart Complaint Explorer turns New York City's 311 service request data into an interactive dashboard. Every card on this page is backed by a real Postgres database of individual 311 complaints, each one matched to that day's weather, so you can explore complaint volume, seasonality, resolution performance, and geography across the five boroughs -- and ask plain-English questions about it via the Ask bar.</p>
+        <p>This is a course project for Modern Intelligent Database Systems and Effective Coding With AI, built around a full pipeline: Postgres for storage, an MCP server exposing analysis tools to an AI assistant, a FastAPI bridge translating those tools to plain REST endpoints, and this static dashboard consuming them.</p>
+      </section>
+
+      <section class="about-section">
+        <h3>Data sources</h3>
+        <p><strong>311 service requests</strong> come from NYC Open Data's 311 Service Requests dataset, covering complaint type, location, agency, and the dates a request was created and closed.</p>
+        <p><strong>Weather</strong> comes from NOAA's Climate Data Online API for the Central Park station -- daily temperature, wind, precipitation, snowfall, and conditions like fog or thunder -- matched to each complaint by date.</p>
+        <p><strong>Geography</strong> comes from NYC's Neighborhood Tabulation Area (NTA) boundaries, spatially joined to each complaint's coordinates and grouped into named major areas (e.g. "Northeast Bronx", "Flatbush") shown throughout the dashboard.</p>
+        <p>The two datasets are cleaned, matched by date, and loaded into a single table of complaint-level rows -- nothing here is pre-aggregated or simulated.</p>
+      </section>
+
+      <section class="about-section">
+        <h3>Choosing a dataset: 2025 vs. Till Now</h3>
+        <p>The <strong>2025</strong> toggle (top of the sidebar) scopes every card to calendar-year 2025 only -- a fixed, stable snapshot. <strong>Till Now</strong> includes every complaint on record through today, kept current with a daily update script that pulls new 311 and weather records, re-runs the geographic matching, and refreshes the dashboard's aggregates. Switching does a full page reload, since several cards (like the map) need to rebuild from scratch.</p>
+      </section>
+
+      <section class="about-section">
+        <h3>How to use it</h3>
+        <p>The <strong>sidebar filters</strong> (Borough, Top N complaints, Complaint type) apply live to most cards on the page -- borough volume, seasonal trends, year-over-year trends, bottleneck analysis, day vs. night, and the map. The KPI row and the temperature chart are intentionally left unfiltered, since they're meant as fixed reference points.</p>
+        <p>The <strong>Ask bar</strong> at the top accepts plain-English questions (e.g. "Which borough has the most noise complaints?") and returns a short answer plus a chart when relevant -- it's powered by the same semantic search tool used to match complaint types by meaning, not just exact text.</p>
+        <p>The <strong>Drill-down Filters</strong> card lets you combine Borough, Major area, and Complaint type to see an exact matching count. <strong>Hotspot Region Analysis</strong> ranks the highest-volume major areas, with resolution time and top complaint type for each.</p>
+        <p>The <strong>Complaint Map</strong> shows every major area as a circle sized by volume and colored by borough or resolution speed -- click a circle for its top responding agencies. <strong>Top Complaint Types by Area &amp; Agency</strong> is a heatmap table: click any cell to see that area/agency pair's top complaint types in the chart beside it.</p>
+        <p>Use <strong>Jump to</strong> in the sidebar to scroll straight to any card -- the link and the card both highlight so it's clear where you landed.</p>
+      </section>
+
+      <section class="about-section">
+        <h3>Help &amp; definitions</h3>
+        <p><strong>Resolution time</strong> is measured from when a complaint was created to when it was closed, in hours -- always using the precise timestamp rather than just the date, so it reflects time-of-day accurately.</p>
+        <p><strong>Top N</strong> controls how many complaint types are shown in ranked charts (Day vs. Night, and the Area &amp; Agency drill-down) -- choose 3, 5, 10, or 20.</p>
+        <p><strong>Resolved within 48h</strong> is the share of complaints closed within two days of being filed -- a rough proxy for how responsive the city's agencies were.</p>
+        <p>If a card fails to load, the dashboard's backend (the FastAPI bridge) may not be running, or the two services may be out of sync -- refreshing the page after restarting the bridge usually resolves it.</p>
+      </section>
+
+      <section class="about-section about-section-note">
+        <p>Built for Modern Intelligent Database Systems and Effective Coding With AI -- Project 2: Workflow Pipeline and Backend Implementation.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1066 @@
+:root {
+  /* Palette grounded in NYC's own infrastructure vocabulary -- subway
+     wayfinding, DOT signage, service tickets -- rather than a generic
+     dashboard blue or the cream-paper/serif default. */
+  --surface-1: #ffffff;
+  --page-plane: #F3F1EC;
+  --ink-primary: #1B2733;
+  --ink-secondary: #52616D;
+  --ink-muted: #94A0A8;
+  --gridline: #E4E7E1;
+  --baseline: #CBD1CB;
+  --border-hairline: #E4E7E1;
+  --accent: #3E7C63;
+  --accent-tint: rgba(62, 124, 99, 0.10);
+  --critical: #A65A42;
+  --critical-tint: #F5E6E0;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+
+  --font-serif: "IBM Plex Serif", Georgia, serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+/* Without this, a browser/OS set to dark mode auto-applies its own dark
+   form-control theme on top of ours -- most visibly on <select> elements,
+   whose native dropdown popup can end up rendering near-black text on a
+   near-black background regardless of the colors authored below. Declaring
+   the page as light-themed keeps every select (light-plate and dark
+   sidebar alike) rendering with the colors actually set here. */
+html { color-scheme: light; }
+
+/* Explicit option colors as a second layer of the same fix -- some
+   browsers still theme the dropdown *list* by OS setting even once
+   color-scheme is declared, so every select's options are pinned to dark
+   text on a white row regardless of where the select itself lives. */
+select option {
+  color: var(--ink-primary);
+  background: #fff;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--page-plane);
+  color: var(--ink-secondary);
+}
+
+/* ---------- App shell: persistent sidebar + scrolling main content ---------- */
+.app-shell {
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
+}
+
+/* Dark rail, deliberately reusing --ink-primary rather than a new color --
+   it reads as the same "information kiosk" ink used for card headings and
+   body text elsewhere, just inverted, rather than a bolted-on template
+   color. Holds the controls that apply to the *whole* dashboard (dataset,
+   filters) plus a jump nav standing in for Veltrix's page nav -- this is a
+   single-page app, so "pages" become in-page sections instead. */
+.sidebar {
+  flex: 0 0 240px;
+  width: 240px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--ink-primary);
+  color: #C8D2D8;
+  padding: var(--space-3) var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.main-content { flex: 1 1 auto; min-width: 0; }
+
+.sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+.sidebar-brand-mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+.sidebar-brand-title { font-family: var(--font-serif); font-weight: 700; font-size: 1.05rem; color: #fff; line-height: 1.2; }
+.sidebar-brand-subtitle { font-size: 0.7rem; color: #8FA0AC; }
+
+.sidebar-section { padding: 0 6px; }
+.sidebar-section-label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #71838F;
+  margin-bottom: 8px;
+}
+
+/* Each control group reads as its own small card on the rail rather than
+   one continuous list -- a hairline border + faint fill lifts it off the
+   dark plane, echoing the light-card-on-plane language used everywhere
+   else on the page, just inverted for the dark rail. */
+.sidebar-panel {
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: var(--space-2) 10px;
+}
+.sidebar-panel .sidebar-section-label { padding: 0 4px; }
+
+.sidebar-toggle-row { display: flex; gap: 6px; }
+.sidebar-toggle-row .toggle-btn {
+  flex: 1 1 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #C8D2D8;
+  text-align: center;
+}
+.sidebar-toggle-row .toggle-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Scoped under .sidebar (2-class specificity) rather than relying on
+   source order to beat the generic .global-filter-bar/.global-filter-group
+   rules further down this file -- those are reused by the (currently
+   unused) light plate variant and are equal specificity, so without the
+   .sidebar prefix here they'd win on source order alone and silently paint
+   the sidebar's filter blocks white again. This is the exact selector-
+   specificity trap the design reference doc warns about. */
+.sidebar .global-filter-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+/* Each filter (Borough / Top N / Complaint type) is its own bordered block,
+   stacked with breathing room between them, rather than three rows sharing
+   one panel -- a small icon plus label sits above each dropdown so every
+   block reads at a glance even when scanning quickly. */
+.sidebar .global-filter-group {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.sidebar .global-filter-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #8FA0AC;
+}
+.sidebar-filter-icon { flex: 0 0 auto; width: 14px; height: 14px; color: var(--accent); }
+.sidebar .global-filter-bar select {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.sidebar .global-filter-bar select:focus { outline-color: var(--accent); }
+
+/* ---------- Complaint type multi-select (checkbox dropdown) ----------
+   Replaces a plain <select> since a person needs to compare several
+   complaint types at once on Card 5, not just isolate one. Built as a
+   toggle button + absolutely-positioned panel (not a native <select
+   multiple>, which forces ctrl/cmd-click and shows no search) so it can
+   include a search box for the ~190 real complaint types without becoming
+   an unusable wall of checkboxes. */
+.ms-dropdown { position: relative; }
+.ms-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  padding: 7px 9px;
+  cursor: pointer;
+  text-align: left;
+}
+.ms-toggle:hover, .ms-toggle:focus { border-color: var(--accent); outline: none; }
+.ms-toggle-text {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ms-toggle-caret { flex: 0 0 auto; width: 13px; height: 13px; transition: transform 120ms ease; }
+.ms-toggle[aria-expanded="true"] .ms-toggle-caret { transform: rotate(180deg); }
+
+.ms-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  background: var(--ink-primary);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  padding: 10px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+/* The [hidden] attribute is how JS shows/hides this panel (panel.hidden =
+   true/false). Without this rule, the "display: flex" above would win over
+   the browser's own [hidden] { display: none } default (both are roughly
+   equal specificity, and this class rule comes later), leaving the panel
+   permanently visible-but-empty instead of actually toggling. */
+.ms-panel:not([hidden]) { display: flex; }
+.ms-search {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  padding: 6px 8px;
+}
+.ms-search::placeholder { color: #8FA0AC; }
+.ms-search:focus { outline-color: var(--accent); }
+.ms-actions { display: flex; gap: 10px; }
+.ms-action-btn {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.ms-action-btn:hover { text-decoration: underline; }
+.ms-list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ms-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  color: #C8D2D8;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.ms-option:hover { background: rgba(255, 255, 255, 0.07); }
+.ms-option input[type="checkbox"] { flex: 0 0 auto; accent-color: var(--accent); width: 14px; height: 14px; }
+.ms-empty { color: #8FA0AC; font-size: 0.78rem; padding: 6px; margin: 0; }
+
+.sidebar-nav { display: flex; flex-direction: column; }
+.sidebar-nav .sidebar-section-label { margin-bottom: 4px; }
+.sidebar-nav a {
+  display: block;
+  padding: 7px 8px;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  color: #C8D2D8;
+  text-decoration: none;
+  font-size: 0.82rem;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.sidebar-nav a:hover,
+.sidebar-nav a:focus {
+  background: rgba(255, 255, 255, 0.07);
+  border-left-color: var(--accent);
+  color: #fff;
+}
+/* The section currently in view (or just clicked) -- accent tint fill,
+   solid left bar, and bold white text so it's unmistakable at a glance,
+   not just a slightly different shade of the same hover state. */
+.sidebar-nav a.active {
+  background: rgba(62, 124, 99, 0.32);
+  border-left-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.sidebar-nav a.nav-pop { animation: nav-pop 320ms ease; }
+@keyframes nav-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-nav a.nav-pop { animation: none; }
+}
+
+/* Landing flash on whatever card a Jump To link targets -- a gold ring
+   (deliberately not the page's own green, so it reads as "you are here"
+   rather than blending into the normal card-header accent) that pops in
+   oversized, settles to size, and then hands off to .card-jump-active's
+   steady ring below rather than fading away. */
+.card-jump-flash {
+  animation: card-jump-flash 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes card-jump-flash {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(201, 161, 90, 0); }
+  30% { transform: scale(1.015); box-shadow: 0 0 0 3px rgba(201, 161, 90, 0.9), 0 12px 32px rgba(201, 161, 90, 0.25); }
+  100% { transform: scale(1); box-shadow: 0 0 0 3px rgba(201, 161, 90, 0.7), 0 8px 20px rgba(201, 161, 90, 0.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-jump-flash { animation: none; }
+}
+/* Steady "selected" state -- stays on the card until a different Jump To
+   link is clicked, not just for a few seconds. */
+.card.card-jump-active,
+.card.card-jump-active:hover {
+  box-shadow: 0 0 0 3px rgba(201, 161, 90, 0.7), 0 8px 20px rgba(201, 161, 90, 0.14);
+}
+
+/* Sits at the very bottom of the rail, pushed there by the sidebar's own
+   flex layout + margin-top: auto, so it reads as the last, settled item on
+   the page rather than one more item in the scrolling list above it. */
+.sidebar-about-btn {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: #C8D2D8;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 9px 10px;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.sidebar-about-btn svg { flex: 0 0 auto; width: 15px; height: 15px; }
+.sidebar-about-btn:hover,
+.sidebar-about-btn:focus {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .app-shell { flex-direction: column; }
+  .sidebar { position: static; width: auto; height: auto; flex: 0 0 auto; }
+}
+
+/* ---------- About modal ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(20, 32, 43, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3);
+}
+.modal-overlay[hidden] { display: none; }
+.modal-panel {
+  background: var(--surface-1);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 720px;
+  max-height: min(720px, 88vh);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 60px rgba(20, 32, 43, 0.35);
+  animation: modal-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes modal-pop {
+  0% { opacity: 0; transform: translateY(8px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-panel { animation: none; }
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--gridline);
+  flex: 0 0 auto;
+}
+.modal-header h2 {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.modal-close-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-1);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.modal-close-btn svg { width: 13px; height: 13px; }
+.modal-close-btn:hover,
+.modal-close-btn:focus {
+  background: var(--critical-tint);
+  border-color: var(--critical);
+  color: var(--critical);
+}
+.modal-body {
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+.about-section { margin-bottom: var(--space-3); }
+.about-section:last-child { margin-bottom: 0; }
+.about-section h3 {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.about-section p {
+  margin: 0 0 8px;
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.about-section p:last-child { margin-bottom: 0; }
+.about-section-note p {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+.page-header-text { min-width: 260px; }
+.page-header h1 { margin: 0 0 4px; font-family: var(--font-serif); font-size: 1.6rem; font-weight: 700; color: var(--ink-primary); }
+.subtitle { margin: 0; color: var(--ink-secondary); }
+
+/* Each card/section is a jump-nav target -- small top offset so an anchored
+   scroll doesn't butt the heading right against the viewport edge. */
+.card, .kpi-row { scroll-margin-top: 16px; }
+
+.ask-bar-section { max-width: 1400px; margin: 0 auto; padding: 0 var(--space-4) var(--space-2); }
+
+.ask-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: var(--surface-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  padding: 6px 8px 6px 20px;
+  box-shadow: 0 1px 2px rgba(30, 41, 59, 0.04), 0 12px 32px rgba(30, 41, 59, 0.08);
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+.ask-bar:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 1px 2px rgba(30, 41, 59, 0.04), 0 0 0 4px var(--accent-tint), 0 12px 32px rgba(30, 41, 59, 0.1);
+}
+
+.ask-emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+  display: inline-block;
+  animation: ask-pulse 1.8s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes ask-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-emoji { animation: none; }
+}
+
+#ask-input {
+  flex: 1;
+  font-family: var(--font-sans);
+  border: none;
+  background: transparent;
+  padding: 10px 4px;
+  font-size: 0.95rem;
+  color: var(--ink-primary);
+}
+#ask-input:focus { outline: none; }
+#ask-input::placeholder { color: var(--ink-muted); }
+
+.ask-bar-submit {
+  font-family: var(--font-sans);
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 150ms ease;
+  flex-shrink: 0;
+}
+.ask-bar-submit:hover { opacity: 0.9; }
+.ask-bar-submit:active { transform: scale(0.97); }
+
+.ask-bar-section .ask-examples {
+  justify-content: center;
+  margin-top: var(--space-1);
+  margin-bottom: 0;
+}
+
+.ask-result {
+  margin-top: var(--space-2);
+  background: var(--surface-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: var(--space-2) var(--space-3);
+  box-shadow: 0 8px 24px rgba(30, 41, 59, 0.06);
+}
+
+/* Base filter-row layout, reused in two contexts: the light plate variant
+   that used to sit above the Ask bar (kept here in case it's needed again)
+   and the current sidebar-filter-bar variant below, which restyles this
+   same markup for the dark rail. */
+.global-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  background: var(--surface-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: var(--space-1) var(--space-2);
+}
+.global-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dataset-toggle-group .toggle-btn { padding: 4px 10px; font-size: 0.78rem; }
+.global-filter-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+.global-filter-bar select {
+  font-family: var(--font-sans);
+  padding: 4px 8px;
+  border: 1px solid var(--baseline);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+  background: var(--surface-1);
+}
+.global-filter-bar select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+
+@media (max-width: 900px) {
+  .page-header { flex-direction: column; align-items: flex-start; }
+}
+
+/* Signature element: each KPI reads like a torn-off service ticket stub --
+   a stamped eyebrow code, a tabular-mono number, and a perforated edge --
+   rather than the generic "big number + small label" tile. This is the one
+   place the design spends its personality; every other card stays quiet. */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+.kpi-tile {
+  position: relative;
+  background: var(--surface-1);
+  border: 1px solid var(--border-hairline);
+  border-top: 3px solid var(--accent);
+  border-radius: 3px;
+  padding: 14px var(--space-2) var(--space-2);
+  text-align: left;
+  overflow: hidden;
+}
+.kpi-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.kpi-icon-badge svg { width: 16px; height: 16px; }
+.kpi-tile::after {
+  /* Tear-perforation running down the right edge of each stub. */
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background-image: repeating-linear-gradient(to bottom, var(--baseline) 0 4px, transparent 4px 9px);
+}
+.kpi-tile:last-child::after { display: none; }
+.kpi-eyebrow {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.kpi-value { font-family: var(--font-mono); font-size: 1.7rem; font-weight: 600; font-variant-numeric: proportional-nums; color: var(--ink-primary); }
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  padding: var(--space-3);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(30, 41, 59, 0.08);
+}
+.card h2 {
+  margin: 0 0 4px;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.card-note { margin: 0 0 var(--space-1); color: var(--ink-muted); font-size: 0.8rem; }
+.card-wide { grid-column: 1 / -1; }
+
+/* Every regular chart card *inside the main grid* gets the same total
+   height, regardless of whether its header area is a one-line note, a
+   three-line note, or a row of toggle buttons -- the chart area (flex: 1)
+   absorbs the difference so the cards line up evenly instead of each
+   hugging its own content height. Scoped to .dashboard-grid specifically so
+   it doesn't reach the standalone Drill-down Filters card up top, which has
+   no chart to flex and should just size to its own content. */
+.dashboard-grid .card:not(.card-wide) {
+  display: flex;
+  flex-direction: column;
+  height: 480px;
+}
+.dashboard-grid .card:not(.card-wide) > h2,
+.dashboard-grid .card:not(.card-wide) > .card-note,
+.dashboard-grid .card:not(.card-wide) > .card-controls {
+  flex: 0 0 auto;
+}
+
+.chart-box { position: relative; height: 280px; }
+.dashboard-grid .card:not(.card-wide) .chart-box { flex: 1 1 auto; height: auto; min-height: 0; }
+.chart-box-tall { height: 380px; }
+.dashboard-grid .card:not(.card-wide) .chart-box-tall { height: auto; }
+
+.card-controls { display: flex; gap: var(--space-1); align-items: center; margin-bottom: var(--space-1); }
+.toggle-btn {
+  font-family: var(--font-sans);
+  border: 1px solid var(--baseline);
+  background: var(--surface-1);
+  color: var(--ink-secondary);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.toggle-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+#top-n-input {
+  font-family: var(--font-sans);
+  width: 64px;
+  padding: 4px 8px;
+  border: 1px solid var(--baseline);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scroll { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+
+.data-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.data-table th, .data-table td {
+  padding: 4px 8px;
+  text-align: center;
+  border-bottom: 1px solid var(--gridline);
+  white-space: nowrap;
+}
+.data-table th:first-child, .data-table td:first-child {
+  text-align: left;
+  font-variant-numeric: normal;
+}
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-1);
+  color: var(--ink-secondary);
+  font-weight: 600;
+  z-index: 1;
+}
+
+.area-agency-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: var(--space-2);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .area-agency-grid { grid-template-columns: 1fr; }
+}
+.area-agency-table-wrap { max-height: 420px; }
+.heatmap-table .heatmap-cell {
+  cursor: pointer;
+  color: var(--ink-primary);
+  transition: outline-color 120ms ease;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+.heatmap-table .heatmap-cell:hover,
+.heatmap-table .heatmap-cell:focus {
+  outline-color: var(--accent);
+  outline-width: 2px;
+  outline-offset: -2px;
+}
+.area-agency-detail-label {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+  color: var(--ink-primary);
+  font-size: 0.85rem;
+}
+
+.map-controls { margin-bottom: var(--space-1); }
+
+.toggle-group { display: inline-flex; gap: var(--space-1); }
+
+.borough-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-1);
+}
+.borough-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  background: var(--surface-1);
+  border: 1px solid var(--baseline);
+  color: var(--ink-muted);
+  border-radius: 999px;
+  padding: 4px 12px 4px 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.5;
+  transition: opacity 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.borough-chip.active {
+  opacity: 1;
+  color: var(--ink-primary);
+  border-color: var(--chip-color, var(--accent));
+}
+.borough-chip:hover { opacity: 0.85; }
+
+.map-box {
+  height: 460px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+}
+/* Leaflet's own z-indexed panes sit above card content by default; scoping
+   keeps them from bleeding over neighboring cards or the ask bar above. */
+#area-map { font-family: var(--font-sans); z-index: 0; }
+
+.cluster-icon-wrap { background: transparent; border: none; }
+.cluster-bubble {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 4px var(--accent-tint);
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.legend-ramp { gap: 4px; }
+.legend-swatch-square { border-radius: 2px; width: 14px; height: 10px; }
+
+.map-popup { font-family: var(--font-sans); min-width: 190px; }
+.map-popup-title { font-weight: 700; color: var(--ink-primary); margin-bottom: 2px; }
+.map-popup-borough { font-size: 0.78rem; font-weight: 600; margin-bottom: 4px; }
+.map-popup-total { font-size: 0.85rem; color: var(--ink-secondary); margin-bottom: 6px; }
+.map-popup-agencies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--gridline);
+  padding-top: 6px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+.map-popup-agencies li { padding: 1px 0; }
+.map-popup-filter-btn {
+  margin-top: 8px;
+  width: 100%;
+  font-family: var(--font-sans);
+  background: var(--accent-tint);
+  color: var(--accent);
+  border: none;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+.map-popup-filter-btn:hover { background: var(--accent); color: #fff; }
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-critical { background: var(--critical-tint); color: var(--critical); }
+
+.hotspot-list { list-style: none; counter-reset: hotspot; padding-left: 0; margin: 0; }
+.hotspot-list li {
+  counter-increment: hotspot;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--gridline);
+  border-radius: 6px;
+  transition: background 120ms ease;
+}
+.hotspot-list li:last-child { border-bottom: none; }
+.hotspot-list li:hover { background: var(--page-plane); }
+.hotspot-list li::before {
+  content: counter(hotspot);
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hotspot-content { flex: 1 1 auto; min-width: 0; }
+.hotspot-heading { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.hotspot-area { font-weight: 600; color: var(--ink-primary); font-size: 0.85rem; }
+.hotspot-borough { font-size: 0.72rem; font-weight: 600; }
+.hotspot-stats { display: block; color: var(--ink-secondary); font-size: 0.76rem; margin-top: 1px; }
+
+/* Borough / Major area / Complaint type sit in one row of labels, with
+   each one's dropdown directly beneath it -- a 3-column grid rather than
+   three full-width label+select rows stacked on top of each other. */
+.filter-controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.filter-controls label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.filter-controls select {
+  font-family: var(--font-sans);
+  padding: 5px 9px;
+  border: 1px solid var(--baseline);
+  border-radius: 6px;
+  font-size: 0.82rem;
+  width: 100%;
+  min-width: 0;
+  background: var(--surface-1);
+  transition: border-color 120ms ease;
+}
+.filter-controls select:hover { border-color: var(--accent); }
+.filter-controls select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+@media (max-width: 560px) {
+  .filter-controls { grid-template-columns: 1fr; }
+}
+.filter-result {
+  font-weight: 600;
+  color: var(--ink-primary);
+  transition: opacity 220ms ease, background 150ms ease;
+  margin: auto 0 0;
+  padding: 7px 11px;
+  background: var(--page-plane);
+  border-radius: 8px;
+  font-size: 0.82rem;
+}
+.filter-result.is-loading { opacity: 0.4; }
+
+/* Drill-down Filters and Hotspot Region Analysis, side by side below the
+   Ask bar -- global filters and dataset toggle live in the sidebar now, so
+   this row only needs to hold the two remaining top-of-page cards. */
+.secondary-cards-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  align-items: stretch;
+  max-width: 1400px;
+  margin: 0 auto var(--space-2);
+  padding: 0 var(--space-4);
+}
+/* Both cards fill the row's full height (set by whichever card is taller)
+   instead of each hugging its own content -- Drill-down Filters' leftover
+   space collapses down to bottom padding rather than looking cut short. */
+.secondary-cards-row > .card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+@media (max-width: 900px) {
+  .secondary-cards-row { grid-template-columns: 1fr; }
+}
+
+/* Scrolls internally at "Top 10" instead of stretching the card. */
+.hotspot-list-scroll { max-height: 230px; overflow-y: auto; padding-right: 4px; }
+
+.hotspot-subhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2); }
+.hotspot-subhead h3 {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--accent);
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.hotspot-topn-label { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; color: var(--ink-secondary); }
+.hotspot-topn-label select {
+  font-family: var(--font-sans);
+  padding: 5px 9px;
+  border: 1px solid var(--baseline);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+.hotspot-topn-label select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+
+.ask-examples { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-2); }
+.example-chip {
+  font-family: var(--font-sans);
+  background: var(--page-plane);
+  border: 1px solid var(--border-hairline);
+  color: var(--ink-secondary);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+}
+.example-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
+
+.ask-answer {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  min-height: 1.4em;
+  transition: opacity 220ms ease;
+}
+.ask-answer.is-loading { opacity: 0.45; }
+.ask-chart-box { height: 220px; margin-top: var(--space-2); }
+
+.fatal-error {
+  background: var(--critical);
+  color: #fff;
+  padding: var(--space-2) var(--space-4);
+}
