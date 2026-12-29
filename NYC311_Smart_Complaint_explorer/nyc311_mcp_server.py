@@ -31,26 +31,32 @@ weather). Columns worth knowing about:
   fog, heavy_fog, thunder, hail, smoke_haze - same-day weather, Central Park
 See schema.sql for the rest of the columns.
 """
+import os
+from functools import lru_cache
 from typing import Optional
 import psycopg2
 from pgvector.psycopg2 import register_vector
-from sentence_transformers import SentenceTransformer
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("nyc311")
 
-# load once at startup and reuse -- reloading this per call would make every
-# search take seconds instead of milliseconds
-model = SentenceTransformer("all-MiniLM-L6-v2")
+
+# loaded on the first search, then reused. Not loaded at startup because the
+# import and model download can outlast the MCP client's startup timeout
+@lru_cache(maxsize=1)
+def get_model():
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer("all-MiniLM-L6-v2")
 
 
 def get_connection():
     conn = psycopg2.connect(
-        dbname="nyc311",
-        user="postgres",
-        password=" ",
-        host="localhost",
-        port=5432,
+        dbname=os.environ.get("PGDATABASE", "nyc311"),
+        user=os.environ.get("PGUSER", "postgres"),
+        password=os.environ.get("PGPASSWORD"),
+        host=os.environ.get("PGHOST", "localhost"),
+        port=os.environ.get("PGPORT", "5432"),
     )
     register_vector(conn)
     return conn
@@ -85,7 +91,7 @@ def search_complaints_by_meaning(query: str, limit: int = 5, dataset: str = "all
             which types get matched (the embeddings table has no per-row
             date to filter on).
     """
-    query_vec = model.encode(query)
+    query_vec = get_model().encode(query)
     conn = get_connection()
     cur = conn.cursor()
 
@@ -604,5 +610,9 @@ def get_yearly_monthly_trends(boroughs: Optional[list[str]] = None) -> list[dict
     return results
 
 
-if __name__ == "__main__":
+def main() -> None:
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()

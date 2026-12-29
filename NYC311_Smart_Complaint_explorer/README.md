@@ -56,7 +56,7 @@ Every source file has a header comment covering its purpose, data sources, and a
 
 ## How to set up and run
 
-**Requirements:** a local PostgreSQL instance (with the `pgvector` extension available to install) and a Python environment with `mcp`, `psycopg2-binary`, `pgvector`, `sentence-transformers`, `fastapi`, and `uvicorn` installed. No `requirements.txt` is included; install these five packages with `pip install mcp psycopg2-binary pgvector sentence-transformers fastapi uvicorn`.
+**Requirements:** a local PostgreSQL instance (with the `pgvector` extension available to install) and a Python environment with `mcp`, `psycopg2-binary`, `pgvector`, `sentence-transformers`, `fastapi`, and `uvicorn` installed. No `requirements.txt` is included; install these packages with `pip install "mcp<2" psycopg2-binary pgvector sentence-transformers fastapi uvicorn`.
 
 ### 1. Create the database and schema
 
@@ -98,13 +98,19 @@ python embed_complaints.py
 
 Going forward, once the one-time notebook conversion above is done, `python scripts/daily_update.py` runs the whole sequence automatically for whatever is missing since the last load.
 
-Postgres connection settings are hardcoded in `nyc311_mcp_server.py::get_connection()` and `embed_complaints.py` (`dbname=nyc311, user=postgres, host=localhost, port=5432`) — update these if your local setup differs.
+`nyc311_mcp_server.py` reads its Postgres settings from the `PGPASSWORD`, `PGDATABASE`, `PGUSER`, `PGHOST` and `PGPORT` environment variables (defaults: `nyc311`, `postgres`, `localhost`, `5432`; no default password). Set `PGPASSWORD` before starting the bridge. `embed_complaints.py` and the loaders in `scripts/` still have their settings hardcoded — update those if your local setup differs.
 
 ### 3. Start the backend
 
 ```bash
 # Starts the bridge, which also launches nyc311_mcp_server.py as a subprocess
 python -m uvicorn nyc311_mcp_bridge:app --host 127.0.0.1 --port 8000
+```
+
+To run only the MCP server, straight from GitHub (needs `uv` and `git`; Postgres must be running locally):
+
+```bash
+uvx --python 3.12 --from "git+https://github.com/HimanshiLnu/NYC-311-Smart-Complaint-Explorer-With-AI-Assistance.git#subdirectory=NYC311_Smart_Complaint_explorer" nyc311-mcp-server
 ```
 
 ### 4. Verify it's working

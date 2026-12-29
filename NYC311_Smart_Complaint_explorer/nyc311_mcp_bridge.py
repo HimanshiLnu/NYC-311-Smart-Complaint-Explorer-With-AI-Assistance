@@ -12,6 +12,7 @@ Run with:
     uvicorn nyc311_mcp_bridge:app --reload
 """
 import json
+import os
 import re
 import sys
 from contextlib import asynccontextmanager
@@ -24,7 +25,10 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 SERVER_SCRIPT = Path(__file__).parent / "nyc311_mcp_server.py"
-server_params = StdioServerParameters(command=sys.executable, args=[str(SERVER_SCRIPT)])
+# env is passed explicitly because the MCP client drops PGPASSWORD otherwise
+server_params = StdioServerParameters(
+    command=sys.executable, args=[str(SERVER_SCRIPT)], env=dict(os.environ)
+)
 
 
 @asynccontextmanager
