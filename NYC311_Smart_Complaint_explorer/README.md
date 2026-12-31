@@ -1,5 +1,7 @@
 # AIM5012: NYC 311 Smart Complaint Explorer
 
+**[Open the live dashboard](https://himanshilnu.github.io/NYC-311-Smart-Complaint-Explorer-With-AI-Assistance/)** (runs in the browser, nothing to install)
+
 An analytics pipeline built on top of NYC's public 311 service-request data: PostgreSQL (with pgvector) as the data store, a Model Context Protocol (MCP) tool server exposing 9 typed query tools, a FastAPI bridge that re-exposes those tools as plain REST endpoints, and a static browser dashboard on top. See `AIM5012_NYC311_Final_Report.docx` for the full write-up (architecture, methods, results) and `schema.sql` for the complete, commented database schema.
 
 AI coding tools were used to help with parts of the implementation and documentation during development; see the Acknowledgment section of the final report.
@@ -128,6 +130,14 @@ cd dashboard && python -m http.server 5500
 # then open http://127.0.0.1:5500/index.html
 ```
 
+### 6. (Optional) Update the public version
+
+The GitHub Pages version has no backend. `dashboard/static-api.js` answers the dashboard's requests in the browser from saved totals in `dashboard/data/`. After the database changes, save them again and commit the folder:
+
+```bash
+python scripts/export_static.py
+```
+
 ## Repository contents
 
 ```
@@ -136,7 +146,7 @@ nyc311_mcp_bridge.py     REST API bridge (FastAPI)
 embed_complaints.py      Populates the semantic-search embeddings table
 test_bridge_demo.py      Verification / demo script
 schema.sql               Full, commented database schema
-scripts/                 Data pipeline: pull, merge, geo-enrich, load, daily update
+scripts/                 Data pipeline: pull, merge, geo-enrich, load, daily update, static export
 add_area_locations_view.sql                   Source for the area_locations view
 add_complaint_vs_temperature_by_type_view.sql Source for the complaint_vs_temperature_by_type view
 dashboard/                Static frontend (not required for the graded backend scope)

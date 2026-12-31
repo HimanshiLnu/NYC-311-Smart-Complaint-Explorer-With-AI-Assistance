@@ -65,6 +65,7 @@ Chart.defaults.plugins.legend.labels.boxWidth = 12;
 Chart.defaults.plugins.legend.labels.usePointStyle = true;
 
 async function getJSON(path) {
+  if (STATIC_MODE) return staticApi.get(path, DATASET); // no bridge on GitHub Pages
   // Every endpoint that reads from staging_311 (dashboard views,
   // top-complaints, area-complaint-types, stats) accepts a "dataset" query
   // param on the bridge; the couple that don't (search, ask) just ignore
@@ -1495,6 +1496,10 @@ async function main() {
   bindSidebarNav();
   bindAboutModal();
   bindAsk();
+  if (STATIC_MODE) {
+    const { first, last } = await staticApi.meta();
+    document.getElementById("snapshot-note").textContent = ` Saved data, ${first} to ${last}.`;
+  }
   await initKpiSummary();
   await initBoroughVolume();
   await initSeasonalTrends();
@@ -1513,6 +1518,6 @@ main().catch((err) => {
   console.error(err);
   document.body.insertAdjacentHTML(
     "afterbegin",
-    `<div class="fatal-error">Failed to load dashboard data: ${err.message}. Is the bridge running at ${API_BASE}?</div>`
+    `<div class="fatal-error">Failed to load dashboard data: ${err.message}.${STATIC_MODE ? "" : ` Is the bridge running at ${API_BASE}?`}</div>`
   );
 });
